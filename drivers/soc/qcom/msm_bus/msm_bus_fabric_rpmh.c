@@ -20,6 +20,7 @@
 #include <soc/qcom/cmd-db.h>
 #include <soc/qcom/rpmh.h>
 #include <soc/qcom/tcs.h>
+#define CREATE_TRACE_POINTS
 #include <trace/events/trace_msm_bus.h>
 #include <dt-bindings/msm/msm-bus-ids.h>
 #include "msm_bus_core.h"

@@ -1602,7 +1602,8 @@ static int _sde_rm_populate_requirements(
 			reqs->topology->num_lm, reqs->topology->num_ctl,
 			reqs->topology->top_name,
 			reqs->topology->needs_split_display);
-	SDE_EVT32(mode->hdisplay, rm->lm_max_width, reqs->topology->num_lm,
+	SDE_EVT32(crtc_state->mode.hdisplay, rm->lm_max_width,
+			reqs->topology->num_lm,
 			reqs->top_ctrl, reqs->topology->top_name,
 			reqs->topology->num_ctl);
 

@@ -7,6 +7,15 @@ DEVICE="$1"
 DEVICE2="$2"
 SOC="$3"
 RELEASE_TS="$4"
+OUT_DIR="$KERNEL_DIR/out"
+AK3_DIR="$KERNEL_DIR/AnyKernel3"
+DEFCONFIG_TARGET="temp_defconfig"
+
+if [[ "$DEVICE" == "a70q" ]]; then
+    OUT_DIR="$KERNEL_DIR/out-a70q"
+    AK3_DIR="$OUT_DIR/AnyKernel3"
+    DEFCONFIG_TARGET="a70q_temp_defconfig"
+fi
 
 build_kernel() {
     echo "-----------------------------------------------"
@@ -14,23 +23,30 @@ build_kernel() {
     echo "-----------------------------------------------"
 
     export ARCH=arm64
-    mkdir out
+    mkdir -p "$OUT_DIR"
 
     export PATH=$(pwd)/llvm-24/bin:$PATH
 
     KERNEL_MAKE_ENV="DTC_EXT=$(pwd)/tools/dtc CONFIG_BUILD_ARM64_DT_OVERLAY=y"
-    BUILD_VAR="-j$(nproc) -C $(pwd) O=$(pwd)/out $KERNEL_MAKE_ENV ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1"
+    BUILD_VAR="-j$(nproc) -C $(pwd) O=$OUT_DIR $KERNEL_MAKE_ENV ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1"
 
-    cat arch/arm64/configs/sdmmagpie_defconfig arch/arm64/configs/$DEVICE.config > arch/arm64/configs/temp_defconfig
+    cat "arch/arm64/configs/sdmmagpie_defconfig" "arch/arm64/configs/$DEVICE.config" > "arch/arm64/configs/$DEFCONFIG_TARGET"
+
+    if [[ "$DEVICE" == "a70q" ]]; then
+        cat arch/arm64/configs/droidspaces.config arch/arm64/configs/a70q-advanced.config >> "arch/arm64/configs/$DEFCONFIG_TARGET"
+    fi
 
     echo "
 CONFIG_THINLTO=y
 # CONFIG_LTO_NONE is not set
 CONFIG_LTO_CLANG=y
-    " >> arch/arm64/configs/temp_defconfig
+    " >> "arch/arm64/configs/$DEFCONFIG_TARGET"
 
-    make $BUILD_VAR temp_defconfig
-    rm arch/arm64/configs/temp_defconfig
+    if ! make $BUILD_VAR "$DEFCONFIG_TARGET"; then
+        rm -f "arch/arm64/configs/$DEFCONFIG_TARGET"
+        return 1
+    fi
+    rm -f "arch/arm64/configs/$DEFCONFIG_TARGET"
 }
 
 build_dtb() {
@@ -45,10 +61,10 @@ build_dtbo() {
     echo "-----------------------------------------------"
     echo "Building dtbo.img..."
     echo "-----------------------------------------------"
-    DTBO_FILES=$(find $(pwd)/out/arch/arm64/boot/dts/samsung/ -name sm*150-sec-$DEVICE-eur-overlay-*.dtbo)
-    $(pwd)/tools/mkdtimg create $(pwd)/out/dtbo.img --page_size=4096 ${DTBO_FILES}
+    DTBO_FILES=$(find "$OUT_DIR/arch/arm64/boot/dts/samsung/" -name "sm*150-sec-$DEVICE-eur-overlay-*.dtbo")
+    $(pwd)/tools/mkdtimg create "$OUT_DIR/dtbo.img" --page_size=4096 ${DTBO_FILES}
     if [[ "$DEVICE" == "a71" ]]; then
-        cp out/dtbo.img dtbo-$DEVICE.img
+        cp "$OUT_DIR/dtbo.img" dtbo-$DEVICE.img
     fi
 }
 
@@ -57,8 +73,8 @@ build_boot() {
     echo "Building boot.img..."
     echo "-----------------------------------------------"
     MKBOOTIMG="$(pwd)/mkbootimg/mkbootimg.py"
-    OUT_KERNEL="$(pwd)/out/arch/arm64/boot/Image"
-    DTB_OUT="$(pwd)/out/arch/arm64/boot/dts/qcom/sdmmagpie.dtb"
+    OUT_KERNEL="$OUT_DIR/arch/arm64/boot/Image"
+    DTB_OUT="$OUT_DIR/arch/arm64/boot/dts/qcom/$SOC.dtb"
     CMDLINE="console=null androidboot.hardware=qcom androidboot.memcg=1 lpm_levels.sleep_disabled=1 video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237 service_locator.enable=1 swiotlb=1 androidboot.usbcontroller=a600000.dwc3 firmware_class.path=/vendor/firmware_mnt/image nokaslr printk.devkmsg=on loop.max_part=7"
     BASE="0x00000000"
     KOFFSET="0x00008000"
@@ -97,7 +113,7 @@ prepare_susfs() {
 
     cd "$KERNEL_DIR/fs/susfs/module"
 
-    mv "$KERNEL_DIR/out/fs/susfs/susfs_guard_lkm.ko" \
+    mv "$OUT_DIR/fs/susfs/susfs_guard_lkm.ko" \
         lkm/susfs_guard_lkm.ko
 
     llvm-strip -d lkm/susfs_guard_lkm.ko
@@ -110,12 +126,17 @@ prepare_susfs() {
 }
 
 prepare_ak3() {
-    cd AnyKernel3/
+    if [[ "$DEVICE" == "a70q" ]]; then
+        mkdir -p "$AK3_DIR"
+        cp -a "$KERNEL_DIR/AnyKernel3/." "$AK3_DIR/"
+    fi
 
-    mv "$KERNEL_DIR/out/dtbo.img" dtbo.img
-    mv "$KERNEL_DIR/out/arch/arm64/boot/Image" Image
+    cd "$AK3_DIR"
 
-    mv "$KERNEL_DIR/out/arch/arm64/boot/dts/qcom/$SOC.dtb" dtb
+    mv "$OUT_DIR/dtbo.img" dtbo.img
+    mv "$OUT_DIR/arch/arm64/boot/Image" Image
+
+    mv "$OUT_DIR/arch/arm64/boot/dts/qcom/$SOC.dtb" dtb
 
     sed -i "s/^device\.name1=.*/device.name1=${DEVICE}/" anykernel.sh
     sed -i "s/^device\.name2=.*/device.name2=${DEVICE2}/" anykernel.sh
