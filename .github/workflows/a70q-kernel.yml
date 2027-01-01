@@ -1,0 +1,73 @@
+name: Build Galaxy A70Q kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "New release tag (must start with a70q-)"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark the GitHub Release as a prerelease"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: a70q-kernel-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison clang-18 flex gcc-aarch64-linux-gnu \
+            libelf-dev libncurses-dev libssl-dev lld-18 llvm-18 \
+            make python-is-python3 python3 zip unzip
+
+      - name: Build and package A70Q
+        env:
+          BUILD_JOBS: "2"
+          LLVM: "-18"
+        run: |
+          bash build.sh a70q a70q sm6150 "run${GITHUB_RUN_NUMBER}"
+          find out-a70q -maxdepth 1 -type f -name 'A70Q-*.zip' -print -quit \
+            | grep -q .
+
+      - name: Upload flashable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: a70q-kernel-${{ github.run_number }}
+          path: out-a70q/A70Q-*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^a70q-[[:alnum:]._-]+$ ]]; then
+            echo "Release tag must start with a70q-" >&2
+            exit 1
+          fi
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          ZIP_PATH=$(find out-a70q -maxdepth 1 -type f -name 'A70Q-*.zip' -print -quit)
+          RELEASE_ARGS=(--title "$RELEASE_TAG" --generate-notes)
+          if [[ "$PRERELEASE" == "true" ]]; then
+            RELEASE_ARGS+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" "$ZIP_PATH" "${RELEASE_ARGS[@]}"
