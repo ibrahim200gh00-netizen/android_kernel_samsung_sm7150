@@ -58,7 +58,13 @@ include $(WLAN_CFG_OVERRIDE_FILE)
 $(warning "Overriding WLAN config with: $(shell cat $(WLAN_CFG_OVERRIDE_FILE))")
 endif
 
-include $(WLAN_ROOT)/configs/$(patsubst "%",%,$(CONFIG_QCA_CLD_WLAN_PROFILE))_defconfig
+WLAN_PROFILE_NAME := $(patsubst "%",%,$(CONFIG_QCA_CLD_WLAN_PROFILE))
+ifeq ($(WLAN_PROFILE_NAME),a70q)
+include $(WLAN_ROOT)/configs/default_defconfig
+include $(WLAN_ROOT)/configs/a70q_monitor_defconfig
+else
+include $(WLAN_ROOT)/configs/$(WLAN_PROFILE_NAME)_defconfig
+endif
 
 ############ UAPI ############
 UAPI_DIR :=	uapi

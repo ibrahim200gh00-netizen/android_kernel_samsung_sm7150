@@ -5,6 +5,7 @@ kernelsu-objs += feature/kernel_umount.o
 kernelsu-objs += feature/sulog.o
 kernelsu-objs += feature/sucompat.o
 kernelsu-objs += feature/shell_su_adb_only.o
+ kernelsu-objs += feature/module_blacklist.o
 
 kernelsu-objs += hook/hook_manager.o
 kernelsu-objs += hook/lsm_hooks.o
@@ -28,6 +29,7 @@ endif
 kernelsu-objs += policy/allowlist.o
 kernelsu-objs += policy/app_profile.o
 kernelsu-objs += policy/feature.o
+kernelsu-objs += policy/uid_policy.o
 
 kernelsu-objs += runtime/boot_event.o
 kernelsu-objs += runtime/ksud_integration.o
@@ -127,14 +129,14 @@ MDIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 # Try to detect Git repo intelligently
 # The KernelSU sources are vendored into the kernel tree, so the version
 # cannot be derived from git here: the commit count would be the kernel's.
-# Pin the values that match the imported KernelSU-Next legacy revision
-# (origin/legacy e5f5ec99) instead.
-KSU_GIT_VERSION := 3038
-KSU_GIT_TAG := v3.4.0-legacy
+# Pin the latest KernelSU-Next legacy revision verified against this 4.14 tree.
+# origin/legacy aff55cb adds UAPI v7 for the v3.4.2 manager.
+KSU_GIT_VERSION := 3048
+KSU_GIT_TAG := legacy-aff55cb
 KSU_GIT_VERSION_VALID := 1
 
-# The legacy line trails the matching manager release, so 30000 + 3038 + 289
-# reports 33327 while the 3.4.2 manager's own versionCode is 33355. Pin the
+# The legacy line trails the matching manager release, so 30000 + 3048 + 289
+# reports 33337 while the 3.4.2 manager's own versionCode is 33355. Pin the
 # reported ksuver to the manager's value so the manager does not flag the
 # kernel as older than itself.
 KSU_VERSION_OVERRIDE := 33355

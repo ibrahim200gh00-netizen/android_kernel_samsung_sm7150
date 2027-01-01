@@ -32,7 +32,7 @@ uint32_t ksuver_override = 0;
  * aborts post-fs-data on any mismatch, so a tree that speaks a newer uapi
  * than the installed manager cannot agree with it out of the box. Letting
  * the reported value be raised at boot lets one kernel image pair with a
- * newer manager without a rebuild, e.g. kernelsu.uapi_version=6.
+ * newer manager without a rebuild, e.g. kernelsu.uapi_version=7.
  */
 uint32_t uapi_version_override = 0;
 module_param_named(uapi_version, uapi_version_override, uint, 0444);
