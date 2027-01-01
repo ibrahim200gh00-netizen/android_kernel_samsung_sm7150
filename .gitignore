@@ -136,6 +136,7 @@ all.config
 kernel/configs/android-*.cfg
 
 out/
+out-a70q/
 *.zip
 *.gz
 *.pyc
